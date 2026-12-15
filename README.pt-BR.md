@@ -1,13 +1,17 @@
-# llmops-selfhealing-stack
+<h1><img src="./docs/assets/watchdog.png" width="100%" alt="llmops-selfhealing-stack — Just a flesh wound."></h1>
 
-Arquitetura local de LLMOps com roteamento multi-modelo (Zona Fechada LGPD vs. Zona Aberta), telemetria sem PII, watchdog auto-recuperável de proxies, CI noturno determinístico e evals adversariais.
+<p align="center">
+  <a href="./README.md">English</a> · <strong>PT-BR</strong> &nbsp; | &nbsp;
+  <a href="#arquitetura">Arquitetura</a> · <a href="#quickstart">Quickstart</a>
+</p>
 
+O **llmops-selfhealing-stack** roteia requisições entre modelos, separa a zona fechada da LGPD da zona aberta e registra métricas sem armazenar prompts ou dados pessoais.
 
+## Recuperação do proxy
 
+A cada dez minutos, o watchdog do n8n verifica o proxy LiteLLM. Se detectar degradação, solicita a recuperação pela ponte autenticada.
 
-
-
-**Idioma:** [English](README.md) | Português (BR)
+![VERIFICAR → DETECTAR → RECUPERAR](./docs/assets/pt.svg)
 
 ## Arquitetura
 
