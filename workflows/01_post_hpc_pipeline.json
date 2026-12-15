@@ -1,0 +1,74 @@
+{
+  "name": "SciResearch [1] - Pos-HPC Automatico (Traycer -> APA 7 + Paridade)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sciresearch-hpc-done",
+        "options": {}
+      },
+      "id": "wf1-webhook-hpc",
+      "name": "Webhook HPC Concluido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "sciresearch-hpc-done"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/post-hpc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body || $json }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "wf1-http-post-hpc",
+      "name": "Executar Pos-HPC no Host Windows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        304
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook HPC Concluido": {
+      "main": [
+        [
+          {
+            "node": "Executar Pos-HPC no Host Windows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "id": "sciresearchWf01PosHpc",
+  "tags": []
+}

@@ -1,0 +1,40 @@
+# Segredos e configuracoes locais
+.env
+.env.*
+!.env.example
+.bridge_token
+*.pem
+*.key
+*.crt
+*.bak*
+
+# Ambientes e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime, logs e dados sensiveis
+logs/
+audit_logs/
+data/
+outputs/
+n8n_data/
+n8n_outputs/
+workflows_runtime/
+auditoria_outputs/
+_backups/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Build e artefatos de sistema
+build/
+dist/
+*.egg-info/
+.DS_Store
+Thumbs.db

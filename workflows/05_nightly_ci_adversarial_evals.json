@@ -1,0 +1,195 @@
+{
+  "name": "SciResearch [5] - CI Noturno Blindagem (03:30) + Evals Semanais",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 3 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "wf5-cron-daily",
+      "name": "Cron Diario 03h30 (0-Token)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/nightly-ci",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { force: false, include_adversarial: false } }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "wf5-http-daily",
+      "name": "CI 0-Token Diario",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 4 * * 0"
+            }
+          ]
+        }
+      },
+      "id": "wf5-cron-weekly",
+      "name": "Cron Domingo 04h00 (Completo + Adversarial)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/nightly-ci",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { force: false, include_adversarial: true } }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "wf5-http-weekly",
+      "name": "CI Semanal + Adversarial",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sciresearch-run-ci",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wf5-webhook-manual",
+      "name": "Webhook CI Sob Demanda",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        544
+      ],
+      "webhookId": "sciresearch-run-ci"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/nightly-ci",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { force: Boolean(($json.body && $json.body.force !== undefined) ? $json.body.force : true), include_adversarial: Boolean(($json.body && $json.body.include_adversarial !== undefined) ? $json.body.include_adversarial : false) } }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "wf5-http-manual",
+      "name": "CI Sob Demanda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        544
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cron Diario 03h30 (0-Token)": {
+      "main": [
+        [
+          {
+            "node": "CI 0-Token Diario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron Domingo 04h00 (Completo + Adversarial)": {
+      "main": [
+        [
+          {
+            "node": "CI Semanal + Adversarial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook CI Sob Demanda": {
+      "main": [
+        [
+          {
+            "node": "CI Sob Demanda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "id": "sciresearchWf05NightlyCi",
+  "tags": []
+}

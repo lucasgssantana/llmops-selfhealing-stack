@@ -1,0 +1,135 @@
+{
+  "name": "SciResearch [6] - Vigia Semanal de Retratacoes (Segunda 09:00)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "wf6-cron-weekly",
+      "name": "Cron Segunda 09h00 (OpenAlex+CrossRef)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/retraction-watch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { offline: false } }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "wf6-http-weekly",
+      "name": "Vigia de Retratacoes Semanal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sciresearch-retraction-watch",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wf6-webhook-manual",
+      "name": "Webhook Vigia Retratacoes Sob Demanda",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        416
+      ],
+      "webhookId": "sciresearch-retraction-watch"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/retraction-watch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { offline: Boolean($json.body && $json.body.offline), dirs: ($json.body && $json.body.dirs) ? $json.body.dirs : undefined } }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "wf6-http-manual",
+      "name": "Vigia de Retratacoes Sob Demanda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        544,
+        416
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cron Segunda 09h00 (OpenAlex+CrossRef)": {
+      "main": [
+        [
+          {
+            "node": "Vigia de Retratacoes Semanal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Vigia Retratacoes Sob Demanda": {
+      "main": [
+        [
+          {
+            "node": "Vigia de Retratacoes Sob Demanda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "id": "sciresearchWf06RetractionWatch",
+  "tags": []
+}

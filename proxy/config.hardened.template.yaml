@@ -1,0 +1,138 @@
+# Template endurecido para LiteLLM Proxy — separacao entre Zona Fechada (LGPD) e Zona Aberta.
+# Configure as credenciais via .env antes de iniciar o proxy.
+
+litellm_settings:
+  drop_params: true
+  cache: false
+  set_verbose: false
+  request_timeout: 360
+  callbacks:
+    - proxy_telemetry_logger.proxy_handler_instance
+
+model_list:
+  # Zona Fechada: dados sensiveis, pesquisa e tool calling (balanceamento multi-chave)
+  - model_name: closed-research
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: closed-research
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY_2
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: agent-tools
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: agent-native
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: agent-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 240
+      stream_timeout: 120
+
+  - model_name: agent-tools-backup
+    litellm_params:
+      model: anthropic/z-ai/glm-5.3[1m]
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: agent-fast
+    litellm_params:
+      model: anthropic/z-ai/glm-5.3-flash[1m]
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 90
+      stream_timeout: 45
+
+  - model_name: closed-redteam-alt
+    litellm_params:
+      model: anthropic/z-ai/glm-5.3[1m]
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      temperature: 0
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: closed-extract-json
+    litellm_params:
+      model: anthropic/z-ai/glm-5.3-flash[1m]
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      temperature: 0
+      timeout: 90
+      stream_timeout: 45
+
+  # Zona Aberta: tarefas sem dados sensiveis via roteador local (:4100)
+  - model_name: open-web
+    litellm_params:
+      model: openai/auto
+      api_base: os.environ/FREE_ROUTER_API_BASE
+      api_key: os.environ/FREE_ROUTER_API_KEY
+      timeout: 60
+
+  - model_name: open-extract-json
+    litellm_params:
+      model: openai/fast
+      api_base: os.environ/FREE_ROUTER_API_BASE
+      api_key: os.environ/FREE_ROUTER_API_KEY
+      temperature: 0
+      timeout: 60
+
+  - model_name: open-write-ptbr
+    litellm_params:
+      model: openai/auto:smart
+      api_base: os.environ/FREE_ROUTER_API_BASE
+      api_key: os.environ/FREE_ROUTER_API_KEY
+      timeout: 90
+
+  - model_name: free-auto
+    litellm_params:
+      model: openai/auto
+      api_base: os.environ/FREE_ROUTER_API_BASE
+      api_key: os.environ/FREE_ROUTER_API_KEY
+      timeout: 60
+
+  - model_name: free-fast
+    litellm_params:
+      model: openai/fast
+      api_base: os.environ/FREE_ROUTER_API_BASE
+      api_key: os.environ/FREE_ROUTER_API_KEY
+      timeout: 45
+
+router_settings:
+  routing_strategy: "least-busy"
+  num_retries: 2
+  allowed_fails: 2
+  cooldown_time: 30
+  retry_after: 8
+  fallbacks:
+    - closed-research: ["agent-tools-backup"]
+    - agent-tools: ["agent-tools-backup"]
+    - agent-fast: ["agent-tools-backup"]
+    - closed-extract-json: ["agent-tools-backup"]
+    - open-web: ["free-auto", "free-fast"]
+    - open-extract-json: ["free-fast", "free-auto"]
+    - open-write-ptbr: ["free-auto"]

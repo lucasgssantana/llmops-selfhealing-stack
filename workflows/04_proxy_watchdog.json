@@ -1,0 +1,159 @@
+{
+  "name": "SciResearch [4] - Watchdog Proxies IA (:4000, :4100, :8085)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "wf4-schedule-10m",
+      "name": "A cada 10 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8787/v1/health-stack",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "wf4-health-check",
+      "name": "Checar Saude Stack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-unhealthy",
+              "leftValue": "={{ $json.all_healthy }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf4-if-unhealthy",
+      "name": "Alguma Proxy Caida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        704,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/v1/recover-proxy",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SciResearch-Token",
+              "value": "={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { services: 'auto' } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "wf4-recover-proxy",
+      "name": "Auto-Recuperar Proxy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "A cada 10 minutos": {
+      "main": [
+        [
+          {
+            "node": "Checar Saude Stack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checar Saude Stack": {
+      "main": [
+        [
+          {
+            "node": "Alguma Proxy Caida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alguma Proxy Caida?": {
+      "main": [
+        [
+          {
+            "node": "Auto-Recuperar Proxy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Sao_Paulo"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "id": "sciresearchWf04Watchdog",
+  "tags": []
+}
