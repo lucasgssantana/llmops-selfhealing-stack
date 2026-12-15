@@ -1,15 +1,17 @@
 # llmops-selfhealing-stack
 
-Arquitetura local de LLMOps com roteamento multi-modelo (Zona Fechada LGPD vs. Zona Aberta), telemetria sem PII, watchdog auto-recuperavel de proxies, CI noturno deterministico e evals adversariais.
+Local LLMOps architecture featuring multi-model routing (LGPD Closed Zone vs. Open Zone), zero-PII telemetry, self-healing proxy watchdog, deterministic nightly CI, and weekly adversarial evals.
 
-![Python](https://img.shields.io/badge/Python-3.12+-111827?style=flat-square&logo=python&logoColor=F1F5F9)
-![Docker](https://img.shields.io/badge/Docker-Compose-1F2937?style=flat-square&logo=docker&logoColor=F1F5F9)
-![LiteLLM](https://img.shields.io/badge/Gateway-LiteLLM-374151?style=flat-square)
-![Privacy](https://img.shields.io/badge/Privacy-LGPD%20Ready-1E4E79?style=flat-square)
 
-## Arquitetura
 
-A stack separa a orquestracao agendada (container n8n em sandbox) da execucao privilegiada no host via ponte HTTP autenticada (`host-bridge`), combinada a um proxy LiteLLM com balanceamento multi-chave, fallback deterministico e callback de telemetria fail-open.
+
+
+
+**Language:** English | [Português (BR)](README.pt-BR.md)
+
+## Architecture
+
+The stack decouples scheduled orchestration (sandboxed n8n Docker container) from privileged host execution through an authenticated HTTP bridge (`host-bridge`), paired with a hardened LiteLLM proxy providing multi-key load balancing, deterministic fallbacks, and fail-open telemetry.
 
 ```mermaid
 flowchart LR
@@ -31,35 +33,36 @@ flowchart LR
     BRIDGE -- "Retraction Audit" --> EXT
 ```
 
-### Estrutura de Diretorios
+### Directory Structure
 
 ```text
 llmops-selfhealing-stack/
 ├── proxy/
-│   ├── config.hardened.template.yaml       # Roteamento Zona Fechada (LGPD) vs. Zona Aberta + fallbacks
-│   ├── proxy_telemetry_logger.py           # Callback LiteLLM fail-open com rotacao 10 MB e zero PII
-│   └── healthcheck_proxy.py                # Verificacao de liveliness, latencia e aliases ativos
+│   ├── config.hardened.template.yaml       # Closed-Zone (LGPD) vs. Open-Zone routing & fallbacks
+│   ├── proxy_telemetry_logger.py           # Fail-open LiteLLM callback with 10 MB rotation & zero PII
+│   └── healthcheck_proxy.py                # Liveliness, latency, and active-alias verification CLI
 ├── workflows/
-│   ├── 01_post_hpc_pipeline.json           # Webhook pos-HPC para formatacao e checagem de paridade
-│   ├── 04_proxy_watchdog.json              # Monitoramento a cada 10 min e auto-recuperacao de proxies
-│   ├── 05_nightly_ci_adversarial_evals.json # CI diario 0-token (03:30) e evals adversariais semanais
-│   └── 06_retraction_watch.json            # Auditoria semanal de retratacoes via OpenAlex e CrossRef
-├── .env.example                            # Contrato de variaveis de ambiente sem credenciais
-├── .gitignore                              # Bloqueio de segredos, volumes, bancos e logs locais
-└── README.md
+│   ├── 01_post_hpc_pipeline.json           # Post-HPC webhook for formatting and parity checks
+│   ├── 04_proxy_watchdog.json              # 10-minute health check and proxy auto-recovery
+│   ├── 05_nightly_ci_adversarial_evals.json # Daily 0-token CI (03:30) and weekly adversarial evals
+│   └── 06_retraction_watch.json            # Weekly citation retraction audit via OpenAlex & CrossRef
+├── .env.example                            # Environment variable contract (no credentials)
+├── .gitignore                              # Blocks secrets, volumes, databases, and local logs
+├── README.md                               # English documentation
+└── README.pt-BR.md                         # Portuguese documentation
 ```
 
-## Componentes Principais
+## Core Components
 
-| Camada / Arquivo | Gatilho / Papel | Funcao Operacional |
+| Layer / File | Trigger / Role | Operational Function |
 | :--- | :--- | :--- |
-| `proxy/config.hardened.template.yaml` | Gateway `:4000` | Isola aliases de Zona Fechada (LGPD) da Zona Aberta (`:4100`) com `least-busy` e fallback |
-| `proxy/proxy_telemetry_logger.py` | Callback LiteLLM | Grava proveniencia de modelo, fallback, TTFT e duracao em JSONL sem prompts ou PII |
-| `proxy/healthcheck_proxy.py` | CLI sob demanda | Valida `/health/liveliness` e inventario de aliases ativos sem imprimir chaves |
-| `workflows/01_post_hpc_pipeline.json` | Webhook `POST /sciresearch-hpc-done` | Dispara pos-processamento e checagem de paridade apos rodadas HPC |
-| `workflows/04_proxy_watchdog.json` | Intervalo de 10 minutos | Monitora `/v1/health-stack` e aciona `/v1/recover-proxy` em caso de queda |
-| `workflows/05_nightly_ci_adversarial_evals.json` | Cron `30 3 * * 1-6`, `0 4 * * 0` e Webhook | Executa CI diario sem consumo de tokens e bateria adversarial aos domingos |
-| `workflows/06_retraction_watch.json` | Cron `0 9 * * 1` e Webhook | Audita referencias citadas contra bases de retratacao (OpenAlex e CrossRef) |
+| `proxy/config.hardened.template.yaml` | Gateway `:4000` | Isolates Closed-Zone (LGPD) aliases from Open-Zone (`:4100`) with `least-busy` routing and fallbacks |
+| `proxy/proxy_telemetry_logger.py` | LiteLLM Callback | Logs model provenance, fallback flag, TTFT, and duration to JSONL with zero prompts or PII |
+| `proxy/healthcheck_proxy.py` | On-demand CLI | Verifies `/health/liveliness` and active alias inventory without printing credentials |
+| `workflows/01_post_hpc_pipeline.json` | Webhook `POST /sciresearch-hpc-done` | Triggers post-processing and parity verification after HPC runs |
+| `workflows/04_proxy_watchdog.json` | 10-minute interval | Polls `/v1/health-stack` and invokes `/v1/recover-proxy` on degradation |
+| `workflows/05_nightly_ci_adversarial_evals.json` | Cron `30 3 * * 1-6`, `0 4 * * 0` & Webhook | Runs daily zero-token integrity checks and Sunday adversarial eval suites |
+| `workflows/06_retraction_watch.json` | Cron `0 9 * * 1` & Webhook | Audits cited references against retraction registries (OpenAlex and CrossRef) |
 
 ## Quickstart
 
@@ -69,10 +72,10 @@ python proxy/proxy_telemetry_logger.py
 python proxy/healthcheck_proxy.py --base-url http://127.0.0.1:4000
 ```
 
-Após preencher o `.env` local (nunca versionado), inicie o LiteLLM apontando para `proxy/config.hardened.template.yaml`, importe os arquivos de `workflows/` no n8n (`http://localhost:5678`) e exponha `SCIRESEARCH_BRIDGE_TOKEN` ao container para autenticacao dos cabecalhos `X-SciResearch-Token`.
+After populating your local `.env` (never committed), launch LiteLLM with `proxy/config.hardened.template.yaml`, import the workflows from `workflows/` into n8n (`http://localhost:5678`), and expose `SCIRESEARCH_BRIDGE_TOKEN` to the container to authenticate `X-SciResearch-Token` headers.
 
-## Governanca e Seguranca
+## Governance and Security
 
-- **Zero segredos versionados:** todos os workflows consomem `={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}` em tempo de execucao; nenhum token literal, chave de API ou `instanceId` reside em JSON ou YAML.
-- **Telemetria LGPD-safe:** `proxy_telemetry_logger.py` valida `run_tag` contra regex estrita (`^[A-Za-z0-9_.:-]{1,64}$`), descarta qualquer identificador fora do padrao e nunca registra corpo de mensagens.
-- **Separacao de privilegios:** o container do n8n comunica-se apenas com endpoints explicitos na ponte autenticada (`:8787`), sem acesso direto ao sistema de arquivos do host.
+- **Zero versioned secrets:** all workflows resolve `={{ $env.SCIRESEARCH_BRIDGE_TOKEN }}` at runtime; no literal tokens, API keys, or `instanceId` fields are stored in JSON or YAML.
+- **LGPD-safe telemetry:** `proxy_telemetry_logger.py` enforces a strict regex (`^[A-Za-z0-9_.:-]{1,64}$`) on `run_tag`, discards non-conforming identifiers, and never logs message payloads.
+- **Privilege separation:** the n8n container interacts only with explicit endpoints on the authenticated host bridge (`:8787`), with no direct host filesystem exposure.
