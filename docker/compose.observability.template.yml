@@ -1,0 +1,46 @@
+# Docker Compose template (v0.2): n8n 3.5+ Sandbox + SearXNG + Dozzle (local-only)
+# Usage: docker compose -f docker/compose.observability.template.yml --env-file .env up -d
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.5.6
+    container_name: llmops-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - N8N_HOST=127.0.0.1
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_TELEMETRY_ENABLED=false
+      - SCIRESEARCH_BRIDGE_TOKEN=${SCIRESEARCH_BRIDGE_TOKEN}
+      - SCIRESEARCH_BRIDGE_URL=${SCIRESEARCH_BRIDGE_URL:-http://host.docker.internal:8787}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - N8N_INSTANCE_AI_BASE_URL=${N8N_INSTANCE_AI_BASE_URL:-http://host.docker.internal:4000/v1}
+      - N8N_INSTANCE_AI_MODEL=${N8N_INSTANCE_AI_MODEL:-n8n-opus-fast-max}
+      - N8N_INSTANCE_AI_UTILITY_MODEL=${N8N_INSTANCE_AI_UTILITY_MODEL:-agent-fast}
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: llmops-searxng
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: llmops-dozzle
+    restart: unless-stopped
+    ports:
+      - "${DOZZLE_BIND_ADDR:-127.0.0.1:8888}:8080"
+    environment:
+      - DOZZLE_NO_ANALYTICS=true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro

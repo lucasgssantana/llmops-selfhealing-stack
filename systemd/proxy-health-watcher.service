@@ -1,0 +1,11 @@
+[Unit]
+Description=LLMOps LiteLLM Proxy Health Watcher (60s deterministic check)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/llmops-selfhealing-stack
+EnvironmentFile=-%h/llmops-selfhealing-stack/.env
+ExecStart=/usr/bin/env python3 %h/llmops-selfhealing-stack/systemd/proxy_health_watcher.py
+StandardOutput=journal
+StandardError=journal

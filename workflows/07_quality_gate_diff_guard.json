@@ -1,0 +1,107 @@
+{
+  "name": "07_quality_gate_diff_guard",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quality-gate",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "qg-webhook-trigger",
+      "name": "Webhook Quality Gate",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "qg-subworkflow-trigger",
+      "name": "Execute Sub-workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Deterministic Diff-Guard (Pure JS for n8n 3.5+ sandbox compatibility)\n// Validates empty output, numeric drift, and FNV-1a protected section integrity.\n\nfunction fnv1a32(str) {\n  let hash = 0x811c9dc5;\n  for (let i = 0; i < str.length; i++) {\n    hash ^= str.charCodeAt(i);\n    hash = Math.imul(hash, 0x01000193);\n  }\n  return (hash >>> 0).toString(16).padStart(8, '0');\n}\n\nfunction extractNumbers(text) {\n  const matches = String(text || '').match(/-?\\d+(?:\\.\\d+)?/g);\n  return matches ? matches : [];\n}\n\nconst input = $input.first().json || {};\nconst payload = input.body ? input.body : input;\n\nconst originalText = String(payload.original_text || '');\nconst candidateText = String(payload.candidate_text || '');\nconst protectedSection = String(payload.protected_section || '');\nconst expectedHash = payload.expected_hash ? String(payload.expected_hash).toLowerCase() : null;\nconst escalationIndex = Number(payload.escalation_index || 0);\n\nconst violations = [];\n\nif (!candidateText.trim()) {\n  violations.push({\n    code: 'empty_output',\n    detail: 'Candidate text is empty or whitespace-only.'\n  });\n}\n\n// Numeric parity check against original_text when strict_numeric is enabled (default: true)\nconst strictNumeric = payload.strict_numeric !== false;\nif (strictNumeric && originalText.trim() && candidateText.trim()) {\n  const origNums = new Set(extractNumbers(originalText));\n  const candNums = extractNumbers(candidateText);\n  const drifted = candNums.filter((n) => !origNums.has(n));\n  if (drifted.length > 0) {\n    violations.push({\n      code: 'numeric_drift',\n      detail: `Unmatched numeric values detected: ${[...new Set(drifted)].slice(0, 10).join(', ')}`\n    });\n  }\n}\n\n// Protected section FNV-1a hash verification\nlet computedHash = null;\nif (expectedHash) {\n  const targetSection = protectedSection || candidateText;\n  computedHash = fnv1a32(targetSection);\n  if (computedHash !== expectedHash) {\n    violations.push({\n      code: 'protected_section_altered',\n      detail: `FNV-1a mismatch: expected ${expectedHash}, got ${computedHash}`\n    });\n  }\n}\n\nconst status = violations.length === 0 ? 'PASS' : 'FAILED';\n\nreturn [{\n  json: {\n    status,\n    violations,\n    computed_hash: computedHash,\n    expected_hash: expectedHash,\n    escalation_index: escalationIndex,\n    candidate_text: candidateText,\n    original_text: originalText\n  }\n}];\n"
+      },
+      "id": "qg-diff-guard-js",
+      "name": "Deterministic Diff-Guard (JS)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Parse Judge Verdict & Deterministic Escalation Chain\n// Explicitly skips agent-native (prone to 300s timeouts in production).\n\nconst ESCALATION_CHAIN = ['agent-fast', 'agent-tools', 'closed-redteam-alt'];\n\nconst item = $input.first().json || {};\nconst currentIndex = Number(item.escalation_index || 0);\nconst status = String(item.status || 'FAILED').toUpperCase();\nconst violations = Array.isArray(item.violations) ? item.violations : [];\n\nconst needsEscalation = status !== 'PASS' && currentIndex + 1 < ESCALATION_CHAIN.length;\nconst nextModel = needsEscalation ? ESCALATION_CHAIN[currentIndex + 1] : null;\n\nreturn [{\n  json: {\n    gate_status: status,\n    violation_count: violations.length,\n    violations,\n    computed_hash: item.computed_hash || null,\n    current_model: ESCALATION_CHAIN[Math.min(currentIndex, ESCALATION_CHAIN.length - 1)],\n    next_escalation_model: nextModel,\n    escalation_chain: ESCALATION_CHAIN,\n    action: status === 'PASS' ? 'APPROVE' : (needsEscalation ? 'ESCALATE' : 'BLOCK_HITL')\n  }\n}];\n"
+      },
+      "id": "qg-parse-verdict-js",
+      "name": "Parse Judge Verdict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Quality Gate": {
+      "main": [
+        [
+          {
+            "node": "Deterministic Diff-Guard (JS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Sub-workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Deterministic Diff-Guard (JS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deterministic Diff-Guard (JS)": {
+      "main": [
+        [
+          {
+            "node": "Parse Judge Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    "llmops",
+    "quality-gate",
+    "diff-guard",
+    "n8n-3.5"
+  ]
+}

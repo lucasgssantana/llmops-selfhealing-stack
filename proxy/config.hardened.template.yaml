@@ -1,16 +1,22 @@
-# Template endurecido para LiteLLM Proxy — separacao entre Zona Fechada (LGPD) e Zona Aberta.
-# Configure as credenciais via .env antes de iniciar o proxy.
+# Hardened LiteLLM Proxy template (v0.2)
+# Strict separation between Closed Zone (LGPD) and Open Zone (local router + NVIDIA NIM).
+# Populate credentials via .env before starting the proxy. Never commit real keys.
 
 litellm_settings:
   drop_params: true
   cache: false
   set_verbose: false
+  json_logs: true
   request_timeout: 360
   callbacks:
     - proxy_telemetry_logger.proxy_handler_instance
+    # Optional secondary callback for external telemetry sinks:
+    # - telemetry_callback.proxy_telemetry_handler
 
 model_list:
-  # Zona Fechada: dados sensiveis, pesquisa e tool calling (balanceamento multi-chave)
+  # =========================================================================
+  # CLOSED ZONE (LGPD): sensitive research data, manuscripts, and tool calling
+  # =========================================================================
   - model_name: closed-research
     litellm_params:
       model: anthropic/claude-fable-5.2
@@ -24,6 +30,15 @@ model_list:
       model: anthropic/claude-fable-5.2
       api_base: os.environ/PRIMARY_API_BASE
       api_key: os.environ/PRIMARY_API_KEY_2
+      timeout: 300
+      stream_timeout: 180
+
+  - model_name: closed-research-strict
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      temperature: 0
       timeout: 300
       stream_timeout: 180
 
@@ -42,6 +57,22 @@ model_list:
       api_key: os.environ/PRIMARY_API_KEY
       timeout: 300
       stream_timeout: 180
+
+  - model_name: agent-opus-fast
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 120
+      stream_timeout: 90
+
+  - model_name: n8n-opus-fast-max
+    litellm_params:
+      model: anthropic/claude-fable-5.2
+      api_base: os.environ/PRIMARY_API_BASE
+      api_key: os.environ/PRIMARY_API_KEY
+      timeout: 180
+      stream_timeout: 120
 
   - model_name: agent-sonnet
     litellm_params:
@@ -85,7 +116,9 @@ model_list:
       timeout: 90
       stream_timeout: 45
 
-  # Zona Aberta: tarefas sem dados sensiveis via roteador local (:4100)
+  # =========================================================================
+  # OPEN ZONE A: local Open-Zone router (:4100), non-sensitive tasks only
+  # =========================================================================
   - model_name: open-web
     litellm_params:
       model: openai/auto
@@ -122,6 +155,75 @@ model_list:
       api_key: os.environ/FREE_ROUTER_API_KEY
       timeout: 45
 
+  # =========================================================================
+  # OPEN ZONE B: direct NVIDIA NIM routes (NON-SENSITIVE DATA ONLY)
+  # Excluded from all Closed-Zone fallback chains due to NVIDIA Trial logging.
+  # =========================================================================
+  - model_name: nim-kimi-k3.1-pro
+    litellm_params:
+      model: openai/moonshotai/kimi-k3.1-pro
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 120
+
+  - model_name: nim-nemotron-ultra
+    litellm_params:
+      model: openai/nvidia/llama-3.1-nemotron-ultra-253b-v1
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 150
+
+  - model_name: nim-step5
+    litellm_params:
+      model: openai/stepfun-ai/step-5
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 120
+
+  - model_name: nim-laguna
+    litellm_params:
+      model: openai/nvidia/laguna-instruct
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 90
+
+  # Pooled Open-Zone aliases
+  - model_name: nim-heavy
+    litellm_params:
+      model: openai/moonshotai/kimi-k3.1-pro
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 120
+
+  - model_name: nim-heavy
+    litellm_params:
+      model: openai/nvidia/llama-3.1-nemotron-ultra-253b-v1
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 150
+
+  - model_name: nim-fast
+    litellm_params:
+      model: openai/stepfun-ai/step-5
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 90
+
+  - model_name: nim-fast
+    litellm_params:
+      model: openai/nvidia/laguna-instruct
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 90
+
+  # Isolated PII pre-screening classifier (synthetic/public redaction checks)
+  - model_name: nim-pii-guard
+    litellm_params:
+      model: openai/fastino/gliner2-pii
+      api_base: os.environ/NVIDIA_API_BASE
+      api_key: os.environ/NVIDIA_API_KEY
+      timeout: 45
+
 router_settings:
   routing_strategy: "least-busy"
   num_retries: 2
@@ -129,10 +231,17 @@ router_settings:
   cooldown_time: 30
   retry_after: 8
   fallbacks:
+    # Closed-Zone fallbacks NEVER cross into Open-Zone or NVIDIA NIM routes
     - closed-research: ["agent-tools-backup"]
+    - closed-research-strict: ["closed-redteam-alt"]
     - agent-tools: ["agent-tools-backup"]
+    - agent-opus-fast: ["agent-tools-backup"]
+    - n8n-opus-fast-max: ["agent-tools-backup"]
     - agent-fast: ["agent-tools-backup"]
     - closed-extract-json: ["agent-tools-backup"]
-    - open-web: ["free-auto", "free-fast"]
-    - open-extract-json: ["free-fast", "free-auto"]
-    - open-write-ptbr: ["free-auto"]
+    # Open-Zone fallbacks stay strictly within Open-Zone pools
+    - open-web: ["free-auto", "free-fast", "nim-fast"]
+    - open-extract-json: ["free-fast", "free-auto", "nim-fast"]
+    - open-write-ptbr: ["free-auto", "nim-heavy"]
+    - nim-heavy: ["nim-fast", "free-auto"]
+    - nim-fast: ["free-fast"]
